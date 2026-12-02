@@ -1,0 +1,14 @@
+{
+  "name": "nod",
+  "build": {
+    "dockerfile": "Dockerfile.workspace",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspace",
+  "containerUser": "node",
+  "postCreateCommand": "corepack enable && pnpm install",
+  "forwardPorts": [54329],
+  "portsAttributes": {
+    "54329": {"label": "nod postgres"}
+  }
+}

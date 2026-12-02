@@ -1,6 +1,7 @@
 import type { Presentation } from './presentation';
 import type { TaskSuggestions } from './onboarding';
 import type { TrustBecause } from './trust';
+import type { TaskVerification } from './task-outcome';
 import type { AnswerChoices } from './answer-choices';
 import type { ModelIssue, ModelSelection, WorkKind } from './models';
 export type TurnStatus = 'queued' | 'running' | 'succeeded' | 'waiting' | 'failed' | 'cancelled';
@@ -323,6 +324,7 @@ export interface Task {
   model?: ModelSelection | null;
   work?: WorkKind;
   scheduleModel?: ModelSelection;
+  verification?: TaskVerification | null;
 }
 export interface TaskDetail {
   task: Task;

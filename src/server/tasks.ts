@@ -39,6 +39,7 @@ import {
 } from './turn-chain.ts';
 import { resemblesTaskAcknowledgement } from '../shared/task-ack.ts';
 import { bareConfirmationAnswer } from './owner-instructions.ts';
+import { markUnverified, toTaskVerification } from './task-verification.ts';
 
 const now = z.string().trim().min(1);
 const waits = z.array(
@@ -116,6 +117,10 @@ type Row = {
   model: ModelSelection | null;
   work: WorkKind | null;
   schedule_model: ModelSelection | null;
+  verification_status: 'verified' | 'failed' | 'unverified' | null;
+  verification_evidence: unknown;
+  verification_checked_at: Date | null;
+  verification_reason: string | null;
 };
 
 function failure(message: string, statusCode = 400) {
@@ -161,6 +166,7 @@ export function createTasks(options: {
   analytics?: CaptureAnalytics;
   refresh?: () => void;
   clearBrowser?: (id: string) => Promise<void>;
+  verifyTask?: (taskId: string) => Promise<void>;
   validateModel?: (choice: ModelSelection) => ModelSelection;
 }) {
   const { pool, ownerId } = options;
@@ -170,6 +176,7 @@ export function createTasks(options: {
     return options.validateModel(choice);
   };
   const preferences = createPreferencesStore(pool, ownerId);
+  const verifyTask = options.verifyTask;
 
   async function read(
     client: Pick<PoolClient, 'query'>,
@@ -185,7 +192,7 @@ export function createTasks(options: {
          )
          SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,
            t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,
-           t.created_at,t.updated_at,t.closed_at,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
+           t.created_at,t.updated_at,t.closed_at,t.verification_status,t.verification_evidence,t.verification_checked_at,t.verification_reason,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
            EXISTS(SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.thread_id=u.thread_id
              AND n.session_id=u.session_id AND n.parent_turn_id=u.id) AS answered,
            COALESCE(${activeHandoffSql},false) AS handoff,
@@ -241,6 +248,7 @@ export function createTasks(options: {
         createdAt: row.created_at.toISOString(),
         updatedAt: row.updated_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
+        ...(row.state === 'done' ? { verification: toTaskVerification(row) } : {}),
         ...(row.work
           ? {
               model: row.model,
@@ -650,6 +658,12 @@ export function createTasks(options: {
         throw failure(
           'The task is closed, its step index is out of range, or it has an owner update to read.',
         );
+      if (request.action === 'finish' && request.status === 'done')
+        await markUnverified(client, id, ownerId);
+      if (request.action === 'finish' && request.status === 'done' && verifyTask)
+        afterCommit(client, () => {
+          void verifyTask(id);
+        });
       if (request.action === 'finish')
         afterCommit(client, () =>
           capture?.({
@@ -733,13 +747,20 @@ export function createTasks(options: {
             `UPDATE tasks t SET state='done',result=$3,closed_at=now(),updated_at=now()
              FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
                AND t.state='open' AND t.applied_revision=t.revision AND t.waiting_for='[]'::jsonb
-               AND (t.next_check IS NULL OR t.next_check<=now())`,
+               AND (t.next_check IS NULL OR t.next_check<=now())
+             RETURNING t.id`,
             [turn.turnId, ownerId, result],
           );
-          if (settled.rowCount)
+          if (settled.rows[0]) {
+            await markUnverified(client, settled.rows[0].id, ownerId);
+            if (verifyTask)
+              afterCommit(client, () => {
+                void verifyTask(settled.rows[0].id);
+              });
             afterCommit(client, () =>
               capture?.({ event: 'task_finished', properties: { status: 'done', actor: 'agent' } }),
             );
+          }
         },
         client,
       );
@@ -792,6 +813,21 @@ export function createTasks(options: {
       CREATE INDEX IF NOT EXISTS tasks_owner ON tasks(owner_id,state,updated_at DESC);
       ALTER TABLE turns ADD COLUMN IF NOT EXISTS task_id uuid REFERENCES tasks(id);
       CREATE INDEX IF NOT EXISTS turns_task ON turns(task_id) WHERE task_id IS NOT NULL;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_status text;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_evidence jsonb NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_checked_at timestamptz;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_reason text;
+      DO $
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tasks_verification_status_check') THEN
+          ALTER TABLE tasks ADD CONSTRAINT tasks_verification_status_check
+            CHECK (verification_status IN ('verified','failed','unverified'));
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tasks_verified_requires_evidence') THEN
+          ALTER TABLE tasks ADD CONSTRAINT tasks_verified_requires_evidence
+            CHECK (verification_status <> 'verified' OR jsonb_array_length(verification_evidence) > 0);
+        END IF;
+      END $;
     `);
   }
 

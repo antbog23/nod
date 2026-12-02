@@ -23,6 +23,7 @@ import type {
   WorkspaceCommand,
 } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
+import { renderOutcome } from '../../shared/task-outcome';
 import { InlineName } from '../components/inline-name';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 import { pageDataCache } from '../lib/page-data-cache';
@@ -279,6 +280,21 @@ export function TaskCard({
                 <MessageText text={task.result} />
               </div>
             )}
+            {task.status === 'done' && task.verification && (() => {
+              const verification = task.verification!;
+              const VIcon =
+                verification.status === 'verified'
+                  ? CircleCheck
+                  : verification.status === 'failed'
+                    ? CircleSlash
+                    : CircleAlert;
+              return (
+                <p className={'task-verification task-verification-' + verification.status}>
+                  <VIcon size={16} aria-hidden="true" />
+                  {renderOutcome(verification)}
+                </p>
+              );
+            })()}
             {steps.length > 0 && (
               <ol className="task-preview-steps">
                 {steps.map((step, index) => {

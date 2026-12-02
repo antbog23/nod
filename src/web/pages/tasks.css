@@ -475,3 +475,21 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+
+.task-verification {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim, #667);
+}
+.task-verification-verified {
+  color: var(--success, #1a7f37);
+}
+.task-verification-unverified {
+  color: var(--warning, #9a6700);
+}
+.task-verification-failed {
+  color: var(--danger, #cf222e);
+}
