@@ -817,7 +817,7 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_evidence jsonb NOT NULL DEFAULT '[]'::jsonb;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_checked_at timestamptz;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verification_reason text;
-      DO $
+      DO $$
       BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tasks_verification_status_check') THEN
           ALTER TABLE tasks ADD CONSTRAINT tasks_verification_status_check
@@ -827,7 +827,10 @@ export function createTasks(options: {
           ALTER TABLE tasks ADD CONSTRAINT tasks_verified_requires_evidence
             CHECK (verification_status <> 'verified' OR jsonb_array_length(verification_evidence) > 0);
         END IF;
-      END $;
+      END $$;
+      UPDATE tasks SET verification_status='unverified',
+        verification_reason='Completed before verification states existed'
+      WHERE state='done' AND verification_status IS NULL;
     `);
   }
 
