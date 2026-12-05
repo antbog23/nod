@@ -37,19 +37,21 @@ Explicit replies go to the selected task before the coordinator runs. The task's
 
 A task can need several turns in the same session. A successful turn does not mean the task is complete. The task calls `finish` after it checks its completion condition. A turn that ends with its final answer, as final text or with `send_message` intent `final`, also closes the task as done when nothing else is planned: no wait, later check or queued owner update. The result is that answer.
 
+A task that closes as done is then verified before it counts as complete. Nod re-reads the app record, page, file or message the task claims to have produced and stores the outcome on the task: `verified` with the evidence it found, `failed` when the expected record is absent, or `unverified` when nothing could check it. Task cards and status messages show that outcome with the result, so a done task never appears simply green without proof.
+
 Each session runs one turn at a time. Different sessions run in parallel. There is no task limit of three. Browser capacity is a separate resource limit; a task that does not browse does not open a browser.
 
 ## One task ledger
 
 The `tasks` table is the source of truth for task state. Task messages, web cards and Telegram status replies show that state; they are not separate task records. The model writes every task message from that state, in the owner's language.
 
-| Record        | Owns                                                                                                                              |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `tasks`       | Goal, completion condition, brief, source owner message, session and message links, steps, progress, update revisions and result. |
-| `turns`       | Execution state, session, task, reply channel and resume links.                                                                   |
-| `messages`    | Owner input, questions, replies and delivered file links.                                                                         |
-| `turn_events` | Tool and helper activity for the task's activity view.                                                                            |
-| `model_usage` | Model requests and their cost.                                                                                                    |
+| Record        | Owns                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tasks`       | Goal, completion condition, brief, source owner message, session and message links, steps, progress, update revisions, result and verification outcome. |
+| `turns`       | Execution state, session, task, reply channel and resume links.                                                                                         |
+| `messages`    | Owner input, questions, replies and delivered file links.                                                                                               |
+| `turn_events` | Tool and helper activity for the task's activity view.                                                                                                  |
+| `model_usage` | Model requests and their cost.                                                                                                                          |
 
 Each turn sees up to 100 tasks of the active conversation, open ones first, then finished ones with their results, newest first. After a conversation reset in a development build, tasks from the archived conversation stay saved and on the Tasks page, which lists up to 100, open ones first, but leave the turn context.
 

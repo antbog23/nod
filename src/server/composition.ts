@@ -222,6 +222,9 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { createTasks } from './tasks.ts';
+import { createVerifyTask } from './verify-task.ts';
+import { StubAppRecordVerifier } from '../providers/task-verifier/stub-app-record.ts';
+import type { TaskVerifier, VerifierSelection } from '../ports/task-verifier.ts';
 import { createActivity } from './activity.ts';
 import {
   checkedKeyStore,
@@ -1166,12 +1169,22 @@ async function initializeApplication(
     watchState: async (connectionIds) => integrations.watchState(connectionIds),
   });
   await personal.initialize({ workers: options.workers });
+  const taskVerifiers: TaskVerifier[] = [new StubAppRecordVerifier('stub', new Map())];
+  const selectVerifier: VerifierSelection = (contract) =>
+    taskVerifiers.find((verifier) => verifier.supports(contract)) ?? null;
+  const verifyTask = createVerifyTask({
+    query: (sql, params) => pool.query(sql, params),
+    ownerId,
+    selection: selectVerifier,
+    contractFor: () => null,
+  });
   const tasks = createTasks({
     pool,
     ownerId,
     analytics: captureAnalytics,
     refresh,
     clearBrowser: (id) => adapters.computer.clear(id),
+    verifyTask,
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }
       : {}),

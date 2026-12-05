@@ -1,16 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  globState,
-  globVerifiedRendering,
-  assertNoFalseSuccess,
-} from '../src/shared/glob-state.ts';
 import type { TaskVerification } from '../src/shared/task-outcome.ts';
 import { renderOutcome, mergeVerifications } from '../src/shared/task-outcome.ts';
 import { runVerification, NoVerifierForAppError } from '../src/ports/task-verifier.ts';
 import { StubAppRecordVerifier } from '../src/providers/task-verifier/stub-app-record.ts';
-import { createVerifyTask, createRecordingQuery } from '../src/server/verify-task.ts';
-import type { VerifiableTaskRow } from '../src/server/verify-task.ts';
+import { createVerifyTask } from '../src/server/verify-task.ts';
+import type { VerifiableTaskRow, TaskQuery } from '../src/server/verify-task.ts';
+
+function createRecordingQuery(
+  rows: Map<string, VerifiableTaskRow>,
+  writes: { taskId: string; status: string }[],
+): TaskQuery {
+  return async (sql, params) => {
+    if (sql.startsWith('UPDATE')) {
+      writes.push({ taskId: String(params[0]), status: String(params[2]) });
+      return { rows: [] };
+    }
+    const task = rows.get(String(params[0]));
+    return { rows: task ? [task] : [] };
+  };
+}
 
 const evidence = (summary: string) => [
   {
@@ -48,35 +57,33 @@ const contract = {
   expectedRef: 'evt_1',
 };
 
-test('done tasks with verified evidence render the verified glob', () => {
+test('verified with evidence renders the checked line', () => {
   assert.equal(
-    globState({ taskStatus: 'done', verification: verified, quietHours: false }),
-    'verified',
+    renderOutcome(verified),
+    'Checked: Event moved: Thu 15:00 (calendar, 2026-11-30T09:00:00Z)',
   );
 });
 
-test('done without verification renders unverified, never verified', () => {
+test('unverified never renders as checked', () => {
   assert.equal(
-    globState({ taskStatus: 'done', verification: null, quietHours: false }),
-    'unverified',
-  );
-  assert.equal(
-    globState({ taskStatus: 'done', verification: unverified, quietHours: false }),
-    'unverified',
+    renderOutcome(unverified),
+    'Done, but unconfirmed: the shop exposes no confirmation',
   );
 });
 
-test('no ledger/animation path can render verified without evidence', () => {
-  const noEvidence = { ...verified, evidence: [] };
-  assert.throws(() => assertNoFalseSuccess(noEvidence), /requires recorded evidence/);
-  assert.equal(globVerifiedRendering(noEvidence), 'unverified');
+test('a verifier cannot claim verified without evidence', async () => {
+  const lying = {
+    app: 'calendar',
+    supports: () => true,
+    verify: async () => ({ outcome: 'verified' as const, evidence: [], reason: 'trust me' }),
+  };
+  const result = await runVerification(() => lying, contract);
+  assert.equal(result.status, 'unverified');
+  assert.match(result.reason, /without recording evidence/);
 });
 
 test('failed verification renders failed even when the task claimed done', () => {
-  assert.equal(
-    globState({ taskStatus: 'done', verification: failed, quietHours: false }),
-    'failed',
-  );
+  assert.equal(renderOutcome(failed), 'Failed: Record evt_1 is absent in app calendar');
 });
 
 test('stub verifier: present record verifies, absent record fails', async () => {
