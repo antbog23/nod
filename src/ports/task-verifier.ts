@@ -45,6 +45,14 @@ export async function runVerification(
   const startedAt = new Date().toISOString();
   try {
     const result = await verifier.verify(contract);
+    if (result.outcome === 'verified' && result.evidence.length === 0) {
+      return {
+        status: 'unverified',
+        evidence: [],
+        checkedAt: startedAt,
+        reason: `Verifier for app ${contract.app} claimed verified without recording evidence (${result.reason})`,
+      };
+    }
     return {
       status: result.outcome,
       evidence: result.evidence,
