@@ -223,7 +223,9 @@ import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { createTasks } from './tasks.ts';
 import { createVerifyTask } from './verify-task.ts';
-import { StubAppRecordVerifier } from '../providers/task-verifier/stub-app-record.ts';
+import { gmailSentVerifier } from '../providers/task-verifier/gmail-sent.ts';
+import { calendarEventVerifier } from '../providers/task-verifier/calendar-event.ts';
+import { contractForTask } from '../shared/contract-extraction.ts';
 import type { TaskVerifier, VerifierSelection } from '../ports/task-verifier.ts';
 import { createActivity } from './activity.ts';
 import {
@@ -1169,14 +1171,20 @@ async function initializeApplication(
     watchState: async (connectionIds) => integrations.watchState(connectionIds),
   });
   await personal.initialize({ workers: options.workers });
-  const taskVerifiers: TaskVerifier[] = [new StubAppRecordVerifier('stub', new Map())];
+  const taskVerifiers: TaskVerifier[] = [gmailSentVerifier(null), calendarEventVerifier(null)];
   const selectVerifier: VerifierSelection = (contract) =>
     taskVerifiers.find((verifier) => verifier.supports(contract)) ?? null;
   const verifyTask = createVerifyTask({
     query: (sql, params) => pool.query(sql, params),
     ownerId,
     selection: selectVerifier,
-    contractFor: () => null,
+    contractFor: (task) =>
+      contractForTask({
+        taskId: task.id,
+        brief: task.title,
+        doneWhen: task.done_when,
+        result: task.result,
+      }),
   });
   const tasks = createTasks({
     pool,

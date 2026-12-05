@@ -1,0 +1,103 @@
+.glob {
+  --glob-color: var(--color-accent, #6f7bff);
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.glob-core,
+.glob-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.glob-core {
+  background: radial-gradient(
+    circle at 35% 35%,
+    var(--glob-color),
+    color-mix(in oklab, var(--glob-color) 40%, #101014)
+  );
+  box-shadow: 0 0 6px color-mix(in oklab, var(--glob-color) 60%, transparent);
+}
+
+.glob-ring {
+  border: 1.5px solid color-mix(in oklab, var(--glob-color) 55%, transparent);
+}
+
+/* Working: steady breathing while the agent labors. */
+.glob-working .glob-core {
+  animation: glob-breathe 2.4s ease-in-out infinite;
+}
+
+/* Needs you: strong attention pulse. */
+.glob-needs_you .glob-core,
+.glob-stuck .glob-core {
+  animation: glob-pulse 1.1s ease-in-out infinite;
+}
+
+/* Verified: one settled glow, no theatrics. */
+.glob-verified {
+  --glob-color: #35c07f;
+}
+.glob-verified .glob-ring {
+  animation: glob-settle 3s ease-out 1;
+}
+
+/* Unverified: dimmed, dashed honesty. */
+.glob-unverified {
+  --glob-color: #9a9aa5;
+}
+.glob-unverified .glob-ring {
+  border-style: dashed;
+}
+
+/* Failed: hard blink. */
+.glob-failed {
+  --glob-color: #e5644e;
+}
+.glob-failed .glob-core {
+  animation: glob-blink 0.9s steps(2, start) infinite;
+}
+
+/* Asleep: dim, slow drift. */
+.glob-asleep {
+  --glob-color: #565666;
+}
+.glob-asleep .glob-core {
+  animation: glob-breathe 6s ease-in-out infinite;
+  opacity: 0.55;
+}
+
+@keyframes glob-breathe {
+  50% {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+}
+
+@keyframes glob-pulse {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes glob-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes glob-settle {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

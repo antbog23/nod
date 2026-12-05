@@ -24,6 +24,9 @@ import type {
 } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
 import { renderOutcome } from '../../shared/task-outcome';
+import { Glob, summaryGlobState } from './glob';
+import { globState } from '../../shared/glob-state';
+import type { TaskVerification } from '../../shared/task-outcome';
 import { InlineName } from '../components/inline-name';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 import { pageDataCache } from '../lib/page-data-cache';
@@ -500,10 +503,18 @@ export function Scheduled({
     if (hasActiveInactiveSchedule && inactiveGroup.current) inactiveGroup.current.open = true;
   }, [hasActiveInactiveSchedule, showInactiveByDefault]);
   const empty = Boolean(schedules.data && !schedules.data.length);
+  const globStates = (tasks.data ?? []).map((task) =>
+    globState({
+      taskStatus: task.status as never,
+      verification: (task.verification ?? null) as TaskVerification | null,
+      quietHours: false,
+    }),
+  );
   return (
     <div className="content-page secondary-page tasks-page">
       <PlanToast />
       <header className="page-heading secondary-heading">
+        <Glob state={summaryGlobState(globStates)} />
         <PageTitle path="/tasks" />
         <div className="secondary-heading-actions">
           <Button variant="ghost" size="sm" onClick={() => onAsk('Show my rules')}>
