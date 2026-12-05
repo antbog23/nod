@@ -26,10 +26,10 @@ export function createVerifyTask(options: {
   async function verifyTask(taskId: string): Promise<void> {
     try {
       const task = (
-        await query('SELECT id,title,done_when,result,state FROM tasks WHERE id=$1 AND owner_id=$2', [
-          taskId,
-          ownerId,
-        ])
+        await query(
+          'SELECT id,title,done_when,result,state FROM tasks WHERE id=$1 AND owner_id=$2',
+          [taskId, ownerId],
+        )
       ).rows[0];
       if (!task || task.state !== 'done') return;
       const contract = contractFor(task);

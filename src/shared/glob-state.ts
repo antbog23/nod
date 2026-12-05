@@ -1,24 +1,10 @@
 import type { TaskVerification, TaskOutcome } from './task-outcome.ts';
 
 export type GlobState =
-  | 'idle'
-  | 'working'
-  | 'needs_you'
-  | 'verified'
-  | 'unverified'
-  | 'failed'
-  | 'stuck'
-  | 'asleep';
+  'idle' | 'working' | 'needs_you' | 'verified' | 'unverified' | 'failed' | 'stuck' | 'asleep';
 
 export type TaskLedgerStatus =
-  | 'queued'
-  | 'working'
-  | 'needs_you'
-  | 'waiting'
-  | 'scheduled'
-  | 'failed'
-  | 'done'
-  | 'cancelled';
+  'queued' | 'working' | 'needs_you' | 'waiting' | 'scheduled' | 'failed' | 'done' | 'cancelled';
 
 export interface GlobStateInput {
   taskStatus: TaskLedgerStatus;

@@ -1,10 +1,6 @@
 export type TaskOutcome = 'verified' | 'failed' | 'unverified';
 
-export type EvidenceKind =
-  | 'app_record'
-  | 'page_observation'
-  | 'file_check'
-  | 'message_record';
+export type EvidenceKind = 'app_record' | 'page_observation' | 'file_check' | 'message_record';
 
 export interface EvidenceRef {
   kind: EvidenceKind;
@@ -41,7 +37,7 @@ export function renderOutcome(verification: TaskVerification): string {
 
 export function mergeVerifications(
   previous: TaskVerification | null,
-  next: TaskVerification
+  next: TaskVerification,
 ): TaskVerification {
   if (previous === null) {
     return next;

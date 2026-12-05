@@ -1,4 +1,9 @@
-import type { TaskOutcome, TaskVerification, EvidenceKind, EvidenceRef } from '../shared/task-outcome.ts';
+import type {
+  TaskOutcome,
+  TaskVerification,
+  EvidenceKind,
+  EvidenceRef,
+} from '../shared/task-outcome.ts';
 
 export interface VerificationContract {
   taskId: string;
@@ -31,7 +36,7 @@ export class NoVerifierForAppError extends Error {
 
 export async function runVerification(
   selection: VerifierSelection,
-  contract: VerificationContract
+  contract: VerificationContract,
 ): Promise<TaskVerification> {
   const verifier = selection(contract);
   if (verifier === null) {

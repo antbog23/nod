@@ -9,6 +9,6 @@
   "postCreateCommand": "corepack enable && pnpm install",
   "forwardPorts": [54329],
   "portsAttributes": {
-    "54329": {"label": "nod postgres"}
+    "54329": { "label": "nod postgres" }
   }
 }
